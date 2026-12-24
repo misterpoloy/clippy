@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Unit tests (no secrets needed)
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Compile check
+        run: cargo check --manifest-path src-tauri/Cargo.toml
+      - name: Frontend sanity — vanilla, zero npm
+        run: |
+          test ! -f package.json
+          test ! -d node_modules
+          node --check src/main.js
+          grep -q "Cmd+Shift+J" README.md

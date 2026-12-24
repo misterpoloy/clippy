@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Clippy</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main id="app" data-state="idle">
+    <button id="close" title="Hide (Cmd+Shift+J brings me back)">×</button>
+
+    <!-- Original paperclip homage, drawn as SVG. Not Microsoft's asset. -->
+    <div id="character" aria-label="Clippy">
+      <svg viewBox="0 0 120 200" role="img">
+        <path id="body" d="M35 185 V45 a25 25 0 0 1 50 0 v110 a15 15 0 0 1 -30 0 V60"
+              fill="none" stroke="#f5c542" stroke-width="9" stroke-linecap="round"/>
+        <g id="eyes">
+          <circle cx="50" cy="70" r="10" fill="#fff"/>
+          <circle cx="72" cy="70" r="10" fill="#fff"/>
+          <circle class="pupil" cx="50" cy="72" r="4.5" fill="#222"/>
+          <circle class="pupil" cx="72" cy="72" r="4.5" fill="#222"/>
+        </g>
+        <path id="mouth" d="M50 95 q11 8 22 0" fill="none" stroke="#222"
+              stroke-width="3.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div id="bubble">
+      <p id="status">Hi! Ask me something.</p>
+      <p id="reply"></p>
+    </div>
+
+    <form id="ask-form">
+      <input id="prompt" type="text" autocomplete="off"
+             placeholder="Type here, Enter to ask…" />
+      <button type="submit">Ask</button>
+    </form>
+    <p id="hint">Cmd+Shift+J to summon / hide · voice replies on</p>
+  </main>
+  <script src="main.js"></script>
+</body>
+</html>

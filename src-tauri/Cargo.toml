@@ -1,0 +1,30 @@
+[package]
+name = "clippy"
+version = "0.1.0"
+edition = "2021"
+description = "Portable desktop assistant for macOS"
+license = "MIT"
+
+[lib]
+name = "clippy_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "clippy"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Deliberately tiny dependency surface: no npm, no bundler, no JS deps.
+# HTTP goes through the curl that ships with macOS, audio through afplay/say.
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
