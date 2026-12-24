@@ -1,0 +1,32 @@
+name: Release
+# Tag v0.1.0 (etc.) to build a universal macOS .app/.dmg and attach it
+# to a GitHub Release. This is the distribution path for Macs where git
+# and npm are restricted: download the .dmg, drag to Applications.
+# Builds are unsigned until Apple Developer notarization is set up;
+# see README "Gatekeeper" section. npm is used only inside this CI
+# runner by tauri-action, never on Juan's machines.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Clippy ${{ github.ref_name }}"
+          releaseDraft: true
+          args: --target universal-apple-darwin

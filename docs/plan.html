@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clippy — Working Plan</title>
+<style>
+  body{font-family:-apple-system,"Segoe UI",sans-serif;background:#0d1117;color:#e6edf3;
+       max-width:860px;margin:0 auto;padding:32px 20px;line-height:1.55}
+  h1{color:#f5c542} h2{border-bottom:1px solid #30363d;padding-bottom:6px;margin-top:36px}
+  code{background:#161b22;padding:2px 6px;border-radius:6px}
+  pre{background:#161b22;padding:14px;border-radius:10px;overflow-x:auto}
+  table{border-collapse:collapse;width:100%} th,td{border:1px solid #30363d;padding:8px;text-align:left}
+  .warn{background:#3d2e00;border:1px solid #f5c542;border-radius:10px;padding:12px 16px}
+  .ok{color:#3fb950}.bad{color:#f85149}
+</style>
+</head>
+<body>
+<h1>📎 Clippy — Working Plan</h1>
+<p>Our own Clippy: a portable desktop assistant that lives on the Mac,
+appears on <strong>Cmd+Shift+J</strong>, talks back, and goes away.
+Not Jarvis. A paperclip with a brain.</p>
+
+<h2>The constraint that designs everything</h2>
+<p>Juan has three MacBooks. Two are company machines: AI tools blocked,
+npm possibly hijacked by a private registry or blocked outright, git
+access poor, file sharing hard. Python is already there. The assistant
+must be <em>clone-fast or download-fast on every machine</em>, rely on
+JavaScript as little as possible, and be as native as possible.</p>
+<p>Consequences, decided:</p>
+<ul>
+  <li><strong>Tauri v2 + Rust</strong> shell (menu bar, global shortcut,
+      frameless always-on-top window). Small universal binary.</li>
+  <li><strong>Vanilla HTML/CSS/JS frontend</strong> in <code>src/</code>:
+      no npm, no bundler, no <code>node_modules</code>, nothing to
+      hijack. <code>npm create tauri-app@latest</code> is documented in
+      Tauri v2 and deliberately not used; the CLI installs via
+      <code>cargo install tauri-cli</code>.</li>
+  <li><strong>HTTP via <code>/usr/bin/curl</code></strong>, audio via
+      <code>afplay</code>/<code>say</code> — all ship with macOS.
+      Zero extra Rust crates beyond Tauri + serde.</li>
+  <li><strong>Distribution via GitHub Releases</strong>: CI builds a
+      universal <code>.dmg</code> on tag; restricted Macs just download
+      it. No git, no npm, no Rust needed there.</li>
+</ul>
+
+<h2>Architecture (Phase 1, this PR)</h2>
+<pre>
+Cmd+Shift+J ──► Rust shell (tray, hotkey, window, state machine)
+                     │  ask(prompt)
+                     ▼
+                brain.rs ── curl ──► Anthropic Messages (streamed tokens)
+                     │                    │ token events
+                     │                    ▼
+                     │               vanilla JS face (SVG character,
+                     │               speech bubble, 4 states)
+                     ▼
+                ElevenLabs Flash TTS ──► mp3 ──► afplay
+                     └─ no key? ──► macOS `say`
+                     └─ no Anthropic key? ──► canned reply (still speaks)
+</pre>
+<p>Character states: <code>idle → listening → thinking → speaking → idle</code>,
+validated in Rust (<code>state.rs</code>), rendered by CSS animation.
+Original SVG paperclip homage — never Microsoft's asset.</p>
+
+<h2>Configuration &amp; secrets</h2>
+<p>This repo is <strong>public</strong>. Nothing important is committed:
+no keys, no tokens, no personal data. <code>.env.example</code> names
+the variables with no values; each machine keeps its own filled copy at
+<code>~/.config/clippy/.env</code> (gitignored everywhere).
+Keys reach curl through stdin config, never argv, so they don't appear
+in <code>ps</code>. Later hardening: macOS Keychain.</p>
+<table>
+<tr><th>Variable</th><th>Purpose</th><th>Required?</th></tr>
+<tr><td><code>ANTHROPIC_API_KEY</code></td><td>Brain</td><td>No (canned reply)</td></tr>
+<tr><td><code>ELEVENLABS_API_KEY</code> + <code>ELEVENLABS_VOICE_ID</code></td><td>Voice</td><td>No (<code>say</code> fallback)</td></tr>
+<tr><td><code>CLIPPY_MODEL</code>, <code>CLIPPY_HOTKEY</code></td><td>Overrides</td><td>No</td></tr>
+</table>
+
+<h2>Distribution matrix — the three MacBooks</h2>
+<table>
+<tr><th>Machine</th><th>Install path</th><th>Needs</th><th>Risk</th></tr>
+<tr><td>Personal Mac</td><td><code>cargo tauri dev/build</code> from clone</td>
+    <td>Rust + Xcode CLT</td><td class="ok">None expected</td></tr>
+<tr><td>Company Mac A</td><td>Release <code>.dmg</code> download</td>
+    <td>Browser only</td><td>Gatekeeper approval once</td></tr>
+<tr><td>Company Mac B</td><td>Release <code>.dmg</code> download</td>
+    <td>Browser only</td><td>MDM may block unsigned apps entirely —
+    then only IT can allow it; we don't circumvent policy</td></tr>
+</table>
+<p>Unsigned builds: first launch needs Privacy &amp; Security →
+Open Anyway. Clean path later: Apple Developer Program ($99/yr),
+Developer ID signing + notarization in the release workflow, then it
+opens everywhere with zero friction.</p>
+
+<div class="warn"><strong>Policy line.</strong> Personal assistant,
+personal accounts, personal keys. No company code, documents, or data
+into Clippy, ever. If a company machine's policy forbids it, it doesn't
+run there. That keeps the project fun instead of a compliance incident.</div>
+
+<h2>Phases</h2>
+<ol>
+  <li><strong>Phase 1 (this PR):</strong> shell, hotkey, tray, character,
+      text in, streamed text + voice out, .env config, CI, release
+      workflow, this plan. Works with zero keys.</li>
+  <li><strong>Phase 2:</strong> push-to-talk + speech-to-text
+      (ElevenLabs Scribe or Whisper), Keychain secrets, notarized
+      releases, conversation history.</li>
+  <li><strong>Phase 3:</strong> wake word, skills/tools (the custom
+      skill workarounds Juan already builds, now with a face), memory
+      sync across machines via a private repo, screen awareness —
+      each gated on the policy line above.</li>
+</ol>
+
+<h2>Risks</h2>
+<ul>
+  <li><strong>Gatekeeper/MDM</strong> — mitigated by release .dmg +
+      documented approval; notarization is the real fix.</li>
+  <li><strong>npm hijack/block</strong> — designed out entirely.</li>
+  <li><strong>Hotkey collisions</strong> — <code>CLIPPY_HOTKEY</code>.</li>
+  <li><strong>Key leakage</strong> — public repo, .env gitignored,
+      stdin-config curl, secret scan before every commit.</li>
+  <li><strong>Voice cost</strong> — ElevenLabs Flash ≈ $0.04/1k chars
+      (~4¢/minute of speech); <code>say</code> fallback is free.</li>
+</ul>
+</body>
+</html>
